@@ -106,6 +106,12 @@ browser, and downloaded CSV results.
 
 *Local dashboard at localhost:8501 after analyzing sample logs.*
 
+## Local load-balancing lab (feature branch)
+
+The experimental two-replica NGINX and Docker Compose lab reuses the existing app image and adds CI checks for routing, session affinity, WebSocket forwarding, simulated backend failure, and recovery. It uses no AWS resources and does not change the public Streamlit deployment.
+
+[Architecture, local instructions, and test acceptance criteria](docs/load-balancing-lab.md) | [Local load-balancing lab workflow](.github/workflows/load-balancing.yml)
+
 ## Quick start
 
 Use Python 3.11 or 3.12. From the repository directory:

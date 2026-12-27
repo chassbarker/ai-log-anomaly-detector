@@ -1,0 +1,66 @@
+# Local-only load-balancing lab. No AWS credentials or resources are required.
+name: anomaly-lb-lab
+
+x-app: &app
+  image: log-anomaly-detector:load-balancing-lab
+  pull_policy: never
+  environment:
+    STREAMLIT_SERVER_COOKIE_SECRET: "${STREAMLIT_SERVER_COOKIE_SECRET:?Set a random lab cookie secret first}"
+    STREAMLIT_SERVER_MAX_UPLOAD_SIZE: "1"
+  expose:
+    - "8501"
+  networks:
+    - lab
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+    interval: 5s
+    timeout: 4s
+    start_period: 15s
+    retries: 12
+
+services:
+  app-a:
+    <<: *app
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+  app-b:
+    <<: *app
+
+  nginx:
+    image: nginx:1.30-alpine
+    user: "101:101"
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${LAB_PORT:-8080}:8080"
+    volumes:
+      - ./infra/local/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - lab
+    depends_on:
+      app-a:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/_stcore/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 5s
+      retries: 12
+
+networks:
+  lab:
+    driver: bridge

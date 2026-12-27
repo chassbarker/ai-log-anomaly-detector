@@ -1,0 +1,73 @@
+name: Local load-balancing lab
+
+on:
+  push:
+    branches: ["feature/load-balancing"]
+    paths:
+      - compose.load-balancing.yml
+      - infra/local/nginx.conf
+      - scripts/verify_load_balancing.py
+      - .github/workflows/load-balancing.yml
+      - Dockerfile
+      - .dockerignore
+      - requirements.txt
+      - detect.py
+      - streamlit_app.py
+      - sample_logs.txt
+  pull_request:
+    branches: [main]
+    paths:
+      - compose.load-balancing.yml
+      - infra/local/nginx.conf
+      - scripts/verify_load_balancing.py
+      - .github/workflows/load-balancing.yml
+      - Dockerfile
+      - .dockerignore
+      - requirements.txt
+      - detect.py
+      - streamlit_app.py
+      - sample_logs.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-balancing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-local-routing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate a disposable shared Streamlit cookie secret
+        shell: bash
+        run: |
+          secret="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$secret"
+          printf 'STREAMLIT_SERVER_COOKIE_SECRET=%s\n' "$secret" >> "$GITHUB_ENV"
+
+      - name: Validate Compose configuration and build the existing app image
+        run: |
+          docker compose -f compose.load-balancing.yml config --quiet
+          docker compose -f compose.load-balancing.yml build app-a
+
+      - name: Start two healthy replicas and local NGINX
+        run: |
+          docker compose -f compose.load-balancing.yml up -d --no-build --wait --wait-timeout 180
+          docker compose -f compose.load-balancing.yml exec -T nginx nginx -t
+
+      - name: Verify distribution, session affinity, WebSocket upgrade and failure recovery
+        run: python3 scripts/verify_load_balancing.py
+
+      - name: Show service status and routing logs
+        if: always()
+        run: |
+          docker compose -f compose.load-balancing.yml ps
+          docker compose -f compose.load-balancing.yml logs --no-color nginx app-a app-b
+
+      - name: Remove the isolated lab
+        if: always()
+        run: docker compose -f compose.load-balancing.yml down --remove-orphans

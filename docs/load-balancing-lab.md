@@ -2,7 +2,7 @@
 
 ## Goal and scope
 
-This feature branch extends the existing Dockerized AI Log Anomaly Detector without changing the application code or its Streamlit Community Cloud deployment. The experiment uses two replicas of the same runtime image behind an NGINX reverse proxy. All traffic is local: no AWS account, credentials, Terraform apply, public endpoint, or paid infrastructure is involved.
+This lab extends the existing Dockerized AI Log Anomaly Detector without changing the application code or its Streamlit Community Cloud deployment. The experiment uses two replicas of the same runtime image behind an NGINX reverse proxy. All traffic is local: no AWS account, credentials, Terraform apply, public endpoint, or paid infrastructure is involved.
 
 ## Architecture
 
@@ -84,13 +84,26 @@ The GitHub Actions workflow uses a standard Linux runner and a disposable secret
 | Recovery | Restart app-a and verify new sessions reach both replicas again. |
 | Cleanup | Compose services and lab network are removed at the end of the job. |
 
-The workflow logs are the test record. Do not claim a passing result until the corresponding run succeeds. The test checks HTTP behavior and the WebSocket handshake; it does not prove that a complete interactive browser session, a running ML analysis, or an uploaded file survives a backend failure.
+### Verified results
+
+The [feature-branch CI run](https://github.com/chassbarker/ai-log-anomaly-detector/actions/runs/52035667745) and [pull-request lab checks](https://github.com/chassbarker/ai-log-anomaly-detector/actions/runs/52035876372) completed successfully. The feature-branch logs recorded these results:
+
+| Measurement | Observed result |
+| --- | --- |
+| Initial 48 independent sessions | 27 and 21 requests across the two replicas |
+| Session affinity and dashboard HTML | Passed on both replicas |
+| WebSocket handshake | Passed through NGINX to both replicas |
+| Stopped replica | Survivor served the session with zero observed transient request failures in this test; new sessions reached the survivor |
+| Restarted replica | 48 new sessions split 23 and 25 across both replicas |
+| Cleanup | Passed |
+
+These are measured local/CI integration-test results, not a throughput benchmark or a production availability guarantee. The test checks HTTP behavior and the WebSocket handshake; it does not prove that a complete interactive browser session, a running ML analysis, or an uploaded file survives a backend failure.
 
 ## Reliability limitations and next phase
 
 A live WebSocket can disconnect when its backend stops, and in-memory session state can be lost. Cookie affinity is not a state-replication mechanism. NGINX itself is a single point of failure and both replicas are on one host. This is a local lab that demonstrates routing and backend failure recovery, not a production high-availability service or zero-downtime guarantee.
 
-Before a public AWS deployment, evaluate workload and justify load balancing; use HTTPS, restricted security groups, a multi-AZ design, appropriately managed application state, secure image and deployment credentials, observability, rollback and explicit cost controls. Remove the lab-only upstream diagnostic header. The AWS implementation is a separate planned phase and is not provisioned by this branch.
+Before a public AWS deployment, evaluate workload and justify load balancing; use HTTPS, restricted security groups, a multi-AZ design, appropriately managed application state, secure image and deployment credentials, observability, rollback and explicit cost controls. Remove the lab-only upstream diagnostic header. The AWS implementation is a separate planned phase and is not provisioned by this lab.
 
 ## Troubleshooting evidence
 

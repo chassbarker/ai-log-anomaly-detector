@@ -4,7 +4,7 @@
 
 A Python machine learning pipeline that helps prioritize unusual system logs for investigation. It converts raw log entries into numeric features, uses **Isolation Forest** to detect outliers, then applies separate **rule-based severity classification** and exports reviewable CSV results plus a JSON run summary.
 
-**Stack:** Python, NumPy, scikit-learn, Streamlit, pytest, GitHub Actions, Docker.
+**Stack:** Python, NumPy, scikit-learn, Streamlit, pytest, GitHub Actions, Docker, Docker Compose, NGINX.
 
 Built to explore a practical software operations problem: finding unusual activity in a stream of routine application events. The included sample contains API requests, login activity, health checks, and operational warnings. The project includes both a command-line pipeline and a recruiter-friendly Streamlit demo using synthetic data.
 
@@ -106,11 +106,13 @@ browser, and downloaded CSV results.
 
 *Local dashboard at localhost:8501 after analyzing sample logs.*
 
-## Local load-balancing lab (feature branch)
+## Local load-balancing and resilience lab
 
-The experimental two-replica NGINX and Docker Compose lab reuses the existing app image and adds CI checks for routing, session affinity, WebSocket forwarding, simulated backend failure, and recovery. It uses no AWS resources and does not change the public Streamlit deployment.
+The two-replica NGINX and Docker Compose lab reuses the existing app image and verifies traffic distribution, session affinity, WebSocket forwarding, and backend failure recovery. In the [verified GitHub Actions run](https://github.com/chassbarker/ai-log-anomaly-detector/actions/runs/52035667745), 48 independent sessions were distributed 27/21 across both replicas. After one replica stopped, subsequent tested requests reached the survivor with no observed transient failures; after restart, both replicas served new sessions (23/25).
 
-[Architecture, local instructions, and test acceptance criteria](docs/load-balancing-lab.md) | [Local load-balancing lab workflow](.github/workflows/load-balancing.yml)
+This is a single-host local/CI lab, not production high availability or a guarantee of uninterrupted active sessions. It provisions no AWS resources and does not change the public Streamlit deployment.
+
+[Architecture, local instructions, and test results](docs/load-balancing-lab.md) | [Local load-balancing lab workflow](.github/workflows/load-balancing.yml)
 
 ## Quick start
 
@@ -235,6 +237,11 @@ Tests cover feature values, empty features, severity priority, Unicode and blank
 | `Dockerfile` | Non-root container image for the dashboard and CLI |
 | `.dockerignore` | Restricts the Docker build context to runtime files |
 | `.github/workflows/docker.yml` | Container build, CLI smoke run, and dashboard health check |
+| `compose.load-balancing.yml` | Isolated two-replica Docker Compose lab |
+| `infra/local/nginx.conf` | NGINX reverse proxy, session affinity, and WebSocket forwarding |
+| `scripts/verify_load_balancing.py` | Automated routing and failure-recovery checks |
+| `.github/workflows/load-balancing.yml` | Local resilience lab integration tests |
+| `docs/load-balancing-lab.md` | Architecture, setup, verification evidence, and limitations |
 | `requirements.txt` | Runtime dependencies |
 | `requirements-dev.txt` | Runtime dependencies plus pytest |
 | `img/` | Project architecture and demo visuals |

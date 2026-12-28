@@ -8,6 +8,15 @@ A Python machine learning pipeline that helps prioritize unusual system logs for
 
 Built to explore a practical software operations problem: finding unusual activity in a stream of routine application events. The included sample contains API requests, login activity, health checks, and operational warnings. The project includes both a command-line pipeline and a recruiter-friendly Streamlit demo using synthetic data.
 
+## Engineering at a glance
+
+- **Decision:** Separate unsupervised anomaly detection from rule-based review priority. An unusual log is not automatically a critical incident, and an important event can still be missed.
+- **ML demonstration:** 4 of 20 synthetic entries were flagged using six numeric features. This is a run result, not a measured accuracy rate.
+- **Infrastructure decision:** Use Docker Compose and NGINX to test routing and backend recovery without changing the public Streamlit deployment or provisioning cloud resources.
+- **Resilience evidence:** In a recorded CI run, 48 independent sessions were distributed 27/21 across two replicas. Subsequent tested requests reached the remaining replica after one stopped; after restart, new sessions reached both replicas (23/25). This is a single-host lab, not a production availability benchmark.
+
+[Example run summary](examples/summary.json) | [Load-balancing test evidence](docs/load-balancing-lab.md) | [Recorded CI run](https://github.com/chassbarker/ai-log-anomaly-detector/actions/runs/52035667745)
+
 ## Interactive demo
 
 Run the web demo locally:
